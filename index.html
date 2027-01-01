@@ -26,6 +26,10 @@ h1{margin:0;font-weight:700;font-size:clamp(30px,5.4vh,44px);line-height:1.1}
 #top #tt{margin:2px 0 0;color:var(--white);font-weight:700;font-size:clamp(23px,3.8vh,32px);line-height:1.25}
 #res{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.6)}}
 #tab{position:absolute;left:50%;width:min(calc(100% - 32px),400px);transform:translateX(-50%);padding:8px 8px 6px;border-radius:16px;background:rgba(10,32,48,.94);border:1px solid rgba(117,217,235,.28)}
+#cd{position:fixed;left:0;right:0;top:0;height:0;display:grid;place-content:center;pointer-events:none;font:700 150px/1 var(--num);color:#fff;text-shadow:0 2px 10px rgba(7,23,37,.7)}#cd.pop{animation:cd .7s ease-out}
+@keyframes cd{from{transform:scale(1.35);opacity:.2}30%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#cd.pop{animation:none}}
+#rack.wait{visibility:hidden}
 #next{margin:0 0 4px;text-align:center;font-weight:700;font-size:16px;color:var(--gold)}
 #tab ol{margin:0;padding:0;list-style:none}
 #tab li{display:flex;justify-content:space-between;align-items:center;height:25px;padding:0 12px;border-radius:8px;font-size:15px;font-weight:500;color:#bfd6e2}
@@ -63,6 +67,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <canvas id="cv" role="img" aria-label="從上方看的維修站，小羊坐在 12 號賽車裡等著換四顆輪胎"></canvas>
 <div id="top">
   <div id="intro"><h1>小羊進站</h1><p id="hint">幫 12 號賽車換四顆輪胎，越快越好</p><ol id="how"><li>點輪胎拆下來</li><li>拿對顏色</li><li>指針到綠色就點</li></ol></div>
+  <div id="cd" aria-live="assertive" hidden></div>
   <div id="run" hidden><a class="cn" id="out" href="https://gokimi12.github.io/kimi-games/" hidden>回遊戲間</a><button class="cn" id="redo">重來</button><div id="clk">0.0</div><div id="call"><i></i><span></span></div></div>
   <div id="res" hidden aria-live="polite"><div id="rt"></div><p id="tt"></p><p id="say"></p></div>
 </div>
@@ -104,10 +109,15 @@ const PLAYS=(()=>{const U='https://script.google.com/macros/s/AKfycbzb8z_Wo0l4MR
 const tip=t=>{$('tip').textContent=t;$('tip').hidden=!t};
 const stat=()=>{$('stat').textContent=best?'最快 '+sec(best)+' 秒':''};
 function start(){
- clear();S='in';mv=performance.now();carY=640;w=WH.map(()=>({st:0,k:0}));act=-1;pen=wrong=miss=0;ring=null;fx=[];lock=0;cheer=0;
+ clear();S='pre';carY=640;w=WH.map(()=>({st:0,k:0}));act=-1;pen=wrong=miss=0;ring=null;fx=[];lock=0;cheer=0;
  const old=want;want=Math.random()*3|0;const used=(want+1+(Math.random()*2|0))%3;w.forEach(q=>q.c=used);
- $('intro').hidden=$('res').hidden=$('tab').hidden=true;if(resL){resL=false;build()}mv=performance.now();$('run').hidden=false;$('clk').textContent='0.0';$('call').style.setProperty('--t',TY[want][1]);$('call').lastChild.textContent='無線電：換'+TY[want][0]+'胎！';
- $('btns').hidden=$('foot').hidden=$('stat').hidden=true;$('rack').hidden=false;$('rel').hidden=true;rack(true);tip('小羊進站中…');
+ $('intro').hidden=$('res').hidden=$('tab').hidden=true;if(resL){resL=false;build()}$('run').hidden=false;$('clk').textContent='0.0';$('call').style.setProperty('--t','transparent');$('call').lastChild.textContent='無線電：準備進站';
+ $('btns').hidden=$('foot').hidden=$('stat').hidden=true;$('rack').hidden=false;$('rel').hidden=true;rack(true);$('rack').classList.add('wait');tip('手指準備好');
+ [3,2,1].forEach((n,i)=>later(()=>{const e=$('cd');e.textContent=n;e.style.top=cv.getBoundingClientRect().top+oy+'px';e.hidden=false;e.className='';void e.offsetWidth;e.className='pop';beep(520,.09,'square',.04)},i*700));later(enter,2100);
+}
+/* 倒數完才喊換哪一種輪胎，車才進來 */
+function enter(){
+ S='in';mv=performance.now();$('cd').hidden=true;$('call').style.setProperty('--t',TY[want][1]);$('call').lastChild.textContent='無線電：換'+TY[want][0]+'胎！';$('rack').classList.remove('wait');tip('小羊進站中…');
  beep(700,.9,'sawtooth',.03,0,160);beep(880,.08,'square',.04,.1);beep(880,.08,'square',.04,.22);
 }
 function rack(off){
@@ -155,7 +165,7 @@ function result(){
 }
 /* ---------- 操作 ---------- */
 $('go').addEventListener('click',()=>{if(performance.now()-shown<350)return;wake();start()});
-$('redo').addEventListener('click',()=>{if(S!=='in'&&S!=='work')return;$('redo').blur();wake();start()}); // 中途重來，這一場不記錄
+$('redo').addEventListener('click',()=>{if(S!=='pre'&&S!=='in'&&S!=='work')return;$('redo').blur();wake();start()}); // 中途重來，這一場不記錄
 $('rel').addEventListener('pointerdown',e=>{e.preventDefault();release()});$('rel').addEventListener('click',release);
 cv.addEventListener('pointerdown',e=>{if(!e.isPrimary||S!=='work')return;const t=performance.now();
  if(ring)return tighten(t);
@@ -169,7 +179,7 @@ addEventListener('keydown',e=>{if(e.repeat||e.target.closest&&e.target.closest('
 $('copy').addEventListener('click',async()=>{const l=last,t='🐑 網頁小遊戲《小羊進站》\n我幫 F1 車手 Kimi 換四顆輪胎，'+(l.i===6?'花了 '+sec(l.ms)+' 秒，小羊等到睡著了 😴':l.i===5?'花了 '+sec(l.ms)+' 秒，小羊一直問我好了沒 😂':'只花 '+sec(l.ms)+' 秒，拿到「'+l.r[1]+'」')+'\n拆胎、選對顏色、鎖緊，看你能不能在小羊睡著前換完：\nhttps://gokimi12.github.io/kimi-pit/';
  try{await navigator.clipboard.writeText(t);$('copy').textContent='已複製'}catch(x){$('copy').textContent='請截圖'}});
 const sndText=()=>{$('snd').textContent='音效：'+(sound?'開':'關');$('snd').setAttribute('aria-pressed',sound)};$('snd').addEventListener('click',()=>{sound=!sound;sndText();save()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(S==='in'||S==='work')){clear();S='idle';ring=null;act=-1;carY=0;w=WH.map(()=>({st:0,c:0}));$('run').hidden=$('rack').hidden=$('rel').hidden=$('tab').hidden=true;tip('');$('intro').hidden=false;$('hint').textContent='剛剛離開畫面，重新進站吧';$('btns').hidden=$('foot').hidden=$('stat').hidden=false;$('copy').hidden=true;$('go').textContent='進站'}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(S==='pre'||S==='in'||S==='work')){clear();$('cd').hidden=true;S='idle';ring=null;act=-1;carY=0;w=WH.map(()=>({st:0,c:0}));$('run').hidden=$('rack').hidden=$('rel').hidden=$('tab').hidden=true;tip('');$('intro').hidden=false;$('hint').textContent='剛剛離開畫面，重新進站吧';$('btns').hidden=$('foot').hidden=$('stat').hidden=false;$('copy').hidden=true;$('go').textContent='進站'}});
 
 /* ---------- 美術 ---------- */
 let g2=c;const FT='"Titillium Web","Noto Sans TC","PingFang TC",sans-serif';
